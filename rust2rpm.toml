@@ -1,0 +1,14 @@
+[[package.extra-patches]]
+number = 7
+file = "ac4de381c2d8c9c13019ad1581ea4d53af73e0ce.patch"
+comments = ["Include the unsupported algorithm name in errors.", "https://github.com/oxidecomputer/sshauth/pull/7"]
+
+[[package.extra-patches]]
+number = 8
+file = "495ebe3de41c887c86f264fc217875cf676b4844.patch"
+comments = ["Support SkEd25519 and SkEcdsaSha2NistP256 hardware keys.", "https://github.com/oxidecomputer/sshauth/pull/8"]
+
+[tests]
+comments = ["Both tests need a running SSH agent. The signing test also expects a PIV_slot_9A key."]
+skip = ["agent::test::listing_keys", "agent::test::signing_something"]
+skip-exact = true

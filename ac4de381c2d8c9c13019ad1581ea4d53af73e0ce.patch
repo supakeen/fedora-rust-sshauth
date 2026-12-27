@@ -1,0 +1,54 @@
+From ac4de381c2d8c9c13019ad1581ea4d53af73e0ce Mon Sep 17 00:00:00 2001
+From: Michael Vogt <michael.vogt@gmail.com>
+Date: Mon, 31 Aug 2026 14:12:14 +0200
+Subject: [PATCH] error messages should include the unsupported algorithm name
+ (#7)
+
+---
+ src/signer.rs     | 5 ++++-
+ src/token.rs      | 2 +-
+ src/unverified.rs | 2 +-
+ 3 files changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/src/signer.rs b/src/signer.rs
+index 537e71f..0e2d932 100644
+--- a/src/signer.rs
++++ b/src/signer.rs
+@@ -297,7 +297,10 @@ impl TokenBuilder<'_> {
+                          * This should not happen, because the builder restricts
+                          * the key algorithms we are willing to accept.
+                          */
+-                        bail!("unsupported key algorithm");
++                        bail!(
++                            "unsupported key algorithm: {}",
++                            privkey.algorithm(),
++                        );
+                     }
+                 }
+             }
+diff --git a/src/token.rs b/src/token.rs
+index 6c334a5..f71633c 100644
+--- a/src/token.rs
++++ b/src/token.rs
+@@ -306,7 +306,7 @@ impl TryFrom<Signature> for TokenSignature {
+                 algorithm: TokenSignatureAlgorithm::Ed25519,
+                 data: s.as_bytes().to_vec(),
+             }),
+-            _ => bail!("unsupported signature algorithm"),
++            other => bail!("unsupported signature algorithm: {other}"),
+         }
+     }
+ }
+diff --git a/src/unverified.rs b/src/unverified.rs
+index 4348d15..72202b3 100644
+--- a/src/unverified.rs
++++ b/src/unverified.rs
+@@ -183,7 +183,7 @@ impl UnverifiedTokenVerification {
+                 ssh_key::public::KeyData::Ed25519(pk) => {
+                     pk.verify(&blob, &sig).is_ok()
+                 }
+-                _ => bail!("unsupported key type"),
++                _ => bail!("unsupported key type: {}", key.algorithm()),
+             };
+ 
+             if !verified {

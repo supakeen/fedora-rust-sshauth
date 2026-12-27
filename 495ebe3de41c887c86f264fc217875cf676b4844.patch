@@ -1,0 +1,105 @@
+From 495ebe3de41c887c86f264fc217875cf676b4844 Mon Sep 17 00:00:00 2001
+From: Michael Vogt <michael@amutable.com>
+Date: Mon, 31 Aug 2026 14:27:27 +0200
+Subject: [PATCH] algorithms: add support for SkEd25519, SkEcdsaSha2NistP256
+ (#8)
+
+---
+ src/keydir.rs     |  4 +++-
+ src/signer.rs     |  7 +++++++
+ src/token.rs      | 17 +++++++++++++++++
+ src/unverified.rs |  6 ++++++
+ 4 files changed, 33 insertions(+), 1 deletion(-)
+
+diff --git a/src/keydir.rs b/src/keydir.rs
+index 94e3813..68f31d6 100644
+--- a/src/keydir.rs
++++ b/src/keydir.rs
+@@ -49,7 +49,9 @@ impl KeyDirectory {
+                         let t = l.split_whitespace().collect::<Vec<_>>();
+                         if t.len() < 2
+                             || (t[0] != "ecdsa-sha2-nistp256"
+-                                && t[0] != "ssh-ed25519")
++                                && t[0] != "ssh-ed25519"
++                                && t[0] != "sk-ssh-ed25519@openssh.com"
++                                && t[0] != "sk-ecdsa-sha2-nistp256@openssh.com")
+                         {
+                             bail!("line {n}: invalid key format");
+                         }
+diff --git a/src/signer.rs b/src/signer.rs
+index 0e2d932..c2add98 100644
+--- a/src/signer.rs
++++ b/src/signer.rs
+@@ -84,6 +84,13 @@ impl TokenSigner {
+         match privkey.algorithm() {
+             Algorithm::Ecdsa { curve: EcdsaCurve::NistP256 }
+             | Algorithm::Ed25519 => (),
++            Algorithm::SkEd25519 | Algorithm::SkEcdsaSha2NistP256 => {
++                bail!(
++                    "key algorithm {} requires a hardware token \
++                    and cannot sign directly; use an SSH agent",
++                    privkey.algorithm(),
++                );
++            }
+             _ => {
+                 bail!("unsupported SSH key algorithm: {}", privkey.algorithm())
+             }
+diff --git a/src/token.rs b/src/token.rs
+index f71633c..036791d 100644
+--- a/src/token.rs
++++ b/src/token.rs
+@@ -289,6 +289,8 @@ pub struct TokenSignature {
+ pub enum TokenSignatureAlgorithm {
+     Ecdsa256,
+     Ed25519,
++    SkEd25519,
++    SkEcdsaSha2NistP256,
+ }
+ 
+ impl TryFrom<Signature> for TokenSignature {
+@@ -306,6 +308,14 @@ impl TryFrom<Signature> for TokenSignature {
+                 algorithm: TokenSignatureAlgorithm::Ed25519,
+                 data: s.as_bytes().to_vec(),
+             }),
++            ssh_key::Algorithm::SkEd25519 => Ok(TokenSignature {
++                algorithm: TokenSignatureAlgorithm::SkEd25519,
++                data: s.as_bytes().to_vec(),
++            }),
++            ssh_key::Algorithm::SkEcdsaSha2NistP256 => Ok(TokenSignature {
++                algorithm: TokenSignatureAlgorithm::SkEcdsaSha2NistP256,
++                data: s.as_bytes().to_vec(),
++            }),
+             other => bail!("unsupported signature algorithm: {other}"),
+         }
+     }
+@@ -325,6 +335,13 @@ impl TryFrom<&TokenSignature> for Signature {
+             TokenSignatureAlgorithm::Ed25519 => {
+                 Signature::new(ssh_key::Algorithm::Ed25519, ts.data.clone())?
+             }
++            TokenSignatureAlgorithm::SkEd25519 => {
++                Signature::new(ssh_key::Algorithm::SkEd25519, ts.data.clone())?
++            }
++            TokenSignatureAlgorithm::SkEcdsaSha2NistP256 => Signature::new(
++                ssh_key::Algorithm::SkEcdsaSha2NistP256,
++                ts.data.clone(),
++            )?,
+         })
+     }
+ }
+diff --git a/src/unverified.rs b/src/unverified.rs
+index 72202b3..3c1b394 100644
+--- a/src/unverified.rs
++++ b/src/unverified.rs
+@@ -183,6 +183,12 @@ impl UnverifiedTokenVerification {
+                 ssh_key::public::KeyData::Ed25519(pk) => {
+                     pk.verify(&blob, &sig).is_ok()
+                 }
++                ssh_key::public::KeyData::SkEd25519(pk) => {
++                    pk.verify(&blob, &sig).is_ok()
++                }
++                ssh_key::public::KeyData::SkEcdsaSha2NistP256(pk) => {
++                    pk.verify(&blob, &sig).is_ok()
++                }
+                 _ => bail!("unsupported key type: {}", key.algorithm()),
+             };
+ 
